@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MOME Hub IA – tree test</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f1f1ee; --panel: #ffffff; --text: #1e1e1e; --muted: #575757; --border: #cfcfca; --line: #e2e2de;
+    --accent: #111111; --accent-text: #ffffff; --soft: #ececE8; --err: #b3261e; --focus: #1a5fd0;
+    --found: #2e7d32; --found-text: #ffffff; --wrong: #f0a030; --wrong-text: #1e1e1e; --gave: #a3a3a3; --gave-text: #1e1e1e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161616; --panel: #222222; --text: #f1f1f1; --muted: #b5b5b5; --border: #3d3d3d; --line: #303030;
+      --accent: #f1f1f1; --accent-text: #111111; --soft: #2c2c2c; --err: #ff8a80; --focus: #8ab4ff; --found: #3f9a45; --gave: #8f8f8f; }
+  }
+  :root[data-theme=light] { color-scheme: light; --bg: #f1f1ee; --panel: #ffffff; --text: #1e1e1e; --muted: #575757; --border: #cfcfca; --line: #e2e2de; --accent: #111111; --accent-text: #ffffff; --soft: #ececE8; --err: #b3261e; --focus: #1a5fd0; --found: #2e7d32; --gave: #a3a3a3; }
+  :root[data-theme=dark] { color-scheme: dark; --bg: #161616; --panel: #222222; --text: #f1f1f1; --muted: #b5b5b5; --border: #3d3d3d; --line: #303030; --accent: #f1f1f1; --accent-text: #111111; --soft: #2c2c2c; --err: #ff8a80; --focus: #8ab4ff; --found: #3f9a45; --gave: #8f8f8f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 28px; }
+  h1 { font-size: 31px; line-height: 1.2; margin: 0; }
+  h2 { font-size: 23px; margin: 0; }
+  h3 { font-size: 19px; margin: 0; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .note { font-size: 15px; color: var(--muted); }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .cols { display: flex; gap: 28px; align-items: flex-start; }
+  .cols > section { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+  @media (max-width: 820px) { .cols { flex-direction: column; } .cols > section { width: 100%; } }
+  label { font-weight: 600; display: block; }
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  textarea, input[type=text] { width: 100%; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  textarea.tree { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; line-height: 1.5; min-height: 1500px; white-space: pre; }
+  textarea.scen { min-height: 110px; resize: vertical; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; padding: 10px 16px; border: 1px solid var(--border); background: var(--panel); color: var(--text); min-height: 44px; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; padding: 12px 22px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  fieldset.task { border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin: 0; display: flex; flex-direction: column; gap: 16px; background: var(--panel); }
+  fieldset.task legend { font-weight: 700; font-size: 19px; padding: 0 6px; }
+  .tasks { display: flex; flex-direction: column; gap: 24px; }
+  .err { color: var(--err); font-weight: 600; }
+  .err:empty { display: none; }
+  .hidden { display: none !important; }
+
+  /* participant phone: grey, black and white only */
+  .test { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 20px 12px 40px; }
+  .strip { width: min(390px, 100%); background: #fff; color: #000; border: 2px solid #000; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; flex: none; }
+  .strip .n { font-size: 15px; color: #444; font-weight: 600; }
+  .strip .s { font-size: 18px; }
+  .phone { width: min(390px, 100%); height: min(800px, calc(100dvh - 260px)); min-height: 520px; background: #fff; color: #000; border: 2px solid #000; border-radius: 28px; overflow: hidden; display: flex; flex-direction: column; }
+  .p-head { border-bottom: 2px solid #000; background: #fff; flex: none; }
+  .p-hbtns { display: flex; border-bottom: 1px solid #bbb; }
+  .p-hbtns button { flex: 1 1 0; min-width: 0; border: none; border-right: 1px solid #ccc; border-radius: 0; background: #f2f2f2; color: #000; font-size: 14px; padding: 10px 4px; min-height: 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .p-hbtns button:last-child { border-right: none; }
+  .p-hbtns button[aria-current="true"] { background: #000; color: #fff; font-weight: 700; }
+  .p-top { display: flex; align-items: center; gap: 8px; padding: 12px 14px; min-height: 64px; }
+  .p-back { background: #fff; color: #000; border: 1px solid #000; min-height: 40px; min-width: 44px; padding: 4px 10px; font-size: 20px; line-height: 1; }
+  .p-title { font-size: 22px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p-body { flex: 1; overflow-y: auto; }
+  .p-empty { padding: 28px 18px; color: #555; font-size: 17px; }
+  .p-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; }
+  .p-cards button { background: #fff; color: #000; border: 2px solid #000; border-radius: 12px; min-height: 96px; padding: 14px; font-size: 18px; font-weight: 700; text-align: left; display: flex; align-items: flex-end; }
+  .p-cards button:hover { background: #f0f0f0; }
+  .p-cards button.temp { grid-column: 1 / -1; border-style: dashed; border-width: 3px; background: #f4f4f4; min-height: 84px; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; }
+  .p-cards button.temp .tag { font-size: 13px; font-weight: 600; border: 1px solid #000; border-radius: 999px; padding: 1px 8px; background: #fff; }
+  .p-cards button.temp .sub { font-size: 14px; font-weight: 400; color: #444; }
+  .p-list { list-style: none; margin: 0; padding: 0; }
+  .p-list button { width: 100%; text-align: left; background: #fff; color: #000; border: none; border-bottom: 1px solid #ccc; border-radius: 0; padding: 18px; font-size: 18px; display: flex; justify-content: space-between; gap: 10px; min-height: 60px; }
+  .p-list button:hover { background: #f0f0f0; }
+  .p-list .chev { color: #777; }
+  .p-actions { width: min(390px, 100%); display: flex; gap: 12px; flex: none; }
+  .p-actions button { flex: 1; background: #fff; color: #000; border: 2px solid #000; font-weight: 700; }
+  .p-actions button.choose { background: #000; color: #fff; }
+  .p-actions button:disabled { background: #ddd; color: #777; border-color: #999; }
+  @media (max-width: 520px) {
+    .test { height: 100dvh; padding: 8px; gap: 8px; }
+    .strip { padding: 10px 12px; } .strip .s { font-size: 16px; }
+    .phone { flex: 1 1 auto; height: auto; min-height: 0; border-radius: 18px; }
+  }
+
+  .intro { width: min(390px, 100%); background: #fff; color: #000; border: 2px solid #000; border-radius: 28px; padding: 28px 22px; display: flex; flex-direction: column; gap: 14px; }
+  .intro h1 { font-size: 26px; }
+  .intro p { font-size: 17px; }
+  .intro .small { font-size: 14px; color: #444; }
+  .intro button { background: #000; color: #fff; border: 2px solid #000; font-weight: 700; min-height: 52px; }
+  .intro button.alt { background: #fff; color: #000; }
+  .intro textarea { font-size: 13px; min-height: 140px; color: #000; background: #fff; border-color: #000; }
+  .status { font-size: 15px; color: var(--muted); }
+  /* results */
+  .bar { display: flex; width: 100%; min-height: 40px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+  .seg { display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; padding: 6px 8px; white-space: nowrap; min-width: max-content; }
+  .seg.found { background: var(--found); color: var(--found-text); }
+  .seg.wrong { background: var(--wrong); color: var(--wrong-text); }
+  .seg.gave { background: var(--gave); color: var(--gave-text); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip { border: 1px solid var(--border); background: var(--soft); border-radius: 999px; padding: 3px 12px; font-size: 15px; }
+  .chip.back { font-style: italic; }
+  .chip.left { outline: 3px dashed #d32f2f; outline-offset: 2px; font-weight: 700; }
+  .chip.o-found, .chip.right { background: var(--found); color: var(--found-text); border-color: var(--found); font-weight: 700; }
+  .chip.o-wrong { background: var(--wrong); color: var(--wrong-text); border-color: var(--wrong); font-weight: 700; }
+  .chip.o-gave { background: var(--gave); color: var(--gave-text); border-color: var(--gave); font-weight: 700; }
+  .arrow { color: var(--muted); }
+  .tester { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .fc { display: flex; flex-direction: column; gap: 6px; }
+  .fc-row { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+  .fc-row .l { width: 170px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fc-row .b { height: 18px; background: var(--accent); border-radius: 3px; }
+  table { border-collapse: collapse; width: 100%; font-size: 16px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+
+  /* ===== readability on phone and desktop ===== */
+  body { -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility; }
+  .test { min-height: 100dvh; justify-content: center; padding: 24px 16px 32px; gap: 14px; }
+  .strip { width: min(420px, 100%); border-width: 2px; border-radius: 14px; padding: 14px 18px; }
+  .strip .n { font-size: 14px; letter-spacing: .02em; text-transform: uppercase; color: #555; }
+  .strip .s { font-size: 19px; line-height: 1.4; font-weight: 500; }
+  .phone { width: min(420px, 100%); height: min(760px, calc(100dvh - 250px)); min-height: 480px; border-radius: 24px; }
+  .p-hbtns button { font-size: 15px; min-height: 46px; }
+  .p-top { min-height: 60px; padding: 10px 14px; }
+  .p-title { font-size: 21px; }
+  .p-cards { gap: 10px; padding: 14px; }
+  .p-cards button { min-height: 88px; font-size: 18px; border-radius: 14px; }
+  .p-list button { font-size: 18px; min-height: 58px; padding: 16px 18px; align-items: center; }
+  .p-list .chev { font-size: 22px; }
+  .p-actions { width: min(420px, 100%); }
+  .p-actions button { min-height: 54px; font-size: 17px; border-radius: 12px; }
+  .intro { width: min(460px, 100%); border-radius: 20px; padding: 32px 26px; gap: 16px; }
+  .intro h1 { font-size: 28px; line-height: 1.2; }
+  .intro p { font-size: 18px; line-height: 1.5; }
+  .intro .small { font-size: 15px; }
+  .intro button { min-height: 56px; font-size: 18px; border-radius: 12px; }
+
+  /* phones: full screen, no frame, fixed buttons at the bottom */
+  @media (max-width: 560px) {
+    body { background: #fff; }
+    .test { height: 100dvh; min-height: 0; padding: env(safe-area-inset-top) 0 0; gap: 0; justify-content: flex-start; background: #fff; }
+    .strip { width: 100%; border: none; border-bottom: 2px solid #000; border-radius: 0; padding: 12px 16px; flex: none; }
+    .strip .s { font-size: 17px; }
+    .phone { width: 100%; flex: 1 1 auto; height: auto; min-height: 0; border: none; border-radius: 0; }
+    .p-head { border-bottom-width: 1px; }
+    .p-hbtns button { font-size: 14px; padding: 10px 2px; }
+    .p-cards { grid-template-columns: 1fr 1fr; padding: 12px; gap: 8px; }
+    .p-cards button { min-height: 78px; font-size: 17px; padding: 12px; }
+    .p-actions { width: 100%; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 2px solid #000; background: #fff; }
+    .p-actions button { min-height: 52px; font-size: 16px; }
+    #intro.test, #thanks.test { justify-content: center; padding: 16px; }
+    .intro { border: none; padding: 8px 4px; }
+    .intro h1 { font-size: 26px; }
+    .intro p { font-size: 17px; }
+  }
+  @media (max-width: 360px) { .p-cards { grid-template-columns: 1fr; } .p-hbtns button { font-size: 13px; } }
+
+  /* admin screens on small screens */
+  @media (max-width: 560px) {
+    .wrap { padding: 20px 14px 48px; gap: 22px; }
+    h1 { font-size: 26px; }
+    .panel, fieldset.task { padding: 16px; }
+    .row button { flex: 1 1 auto; }
+    .fc-row .l { width: 120px; }
+    .fc-row .b { max-width: 45vw; }
+    textarea.tree { min-height: 60vh; font-size: 14px; }
+    .bar .seg { font-size: 13px; padding: 6px 4px; }
+    table { font-size: 14px; }
+  }
+
+  /* task strip: slightly highlighted */
+  .strip { background: #f1f1f1; border: 3px solid #000; }
+  .strip .n { color: #000; font-weight: 700; }
+  .strip .s { font-weight: 600; }
+  @media (max-width: 560px) { .strip { border: none; border-bottom: 3px solid #000; background: #f1f1f1; } }
+</style>
+</head>
+<body>
+
+<main id="intro" class="test" aria-label="Start">
+  <div class="intro">
+    <h1>MOME Hub – navigation test</h1>
+    <p>Help us test the navigation of the MOME Hub, a planned app for new MOME students.</p>
+    <p>You get 6 short tasks. Tap where you would look, using only the menu labels, and choose the screen where you think the answer is. There are no wrong answers – we are testing the app, not you. It takes about 5 minutes.</p>
+    <p class="small">Your answers are sent without your name, together with the time and whether you used a phone or a computer.</p>
+    <button id="introStart">Start</button>
+  </div>
+</main>
+
+<main id="thanks" class="test hidden" aria-label="Finished">
+  <div class="intro">
+    <h1>Thank you!</h1>
+    <p id="thanksMsg" aria-live="polite">Saving your answers…</p>
+    <div id="thanksFallback" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+      <label for="thanksText">Your answers</label>
+      <textarea id="thanksText" readonly></textarea>
+      <button id="thanksCopy" class="alt">Copy my answers</button>
+    </div>
+  </div>
+</main>
+
+<main id="setup" class="wrap hidden">
+  <header style="display:flex;flex-direction:column;gap:8px">
+    <h1>MOME Hub – information architecture tree test</h1>
+    <p class="status" id="shareNote" aria-live="polite"></p>
+    <p class="muted">Can new MOME students find things in the Hub using the labels only? There is no tab bar: a header sits on top of every screen, and the main directions are cards on the Home screen. A top-level line called “Header” holds the header buttons; every other top-level line is a Home card.</p>
+  </header>
+  <div class="row">
+    <button class="primary" id="startBtn">Start test</button>
+    <button id="toResultsBtn">Results</button>
+  </div>
+  <div id="startErr" class="err" role="alert"></div>
+  <div class="cols">
+    <section aria-labelledby="treeH">
+      <h2 id="treeH">Navigation tree</h2>
+      <div class="panel">
+        <div class="field">
+          <label for="tree">MOME Hub IA (two spaces per level)</label>
+          <textarea id="tree" class="tree" spellcheck="false"></textarea>
+        </div>
+        <div id="treeErr" class="err"></div>
+        <p class="note">Edits last for this session. Reloading the page brings back the MOME Hub.</p>
+      </div>
+    </section>
+    <section aria-labelledby="tasksH">
+      <h2 id="tasksH">Test tasks</h2>
+      <div id="tasks" class="tasks"></div>
+      <div class="row"><button id="addTask">Add a task</button></div>
+    </section>
+  </div>
+  <datalist id="labels"></datalist>
+</main>
+
+<main id="test" class="test hidden" aria-label="Tree test">
+  <div class="strip" aria-live="polite">
+    <div class="n" id="taskNum" tabindex="-1"></div>
+    <div class="s" id="taskText"></div>
+  </div>
+  <div class="phone" aria-label="Phone app">
+    <div class="p-head">
+      <nav class="p-hbtns" id="pHeader" aria-label="Menu bar"></nav>
+      <div class="p-top">
+        <button class="p-back" id="pBack" aria-label="Back">←</button>
+        <div class="p-title" id="pTitle"></div>
+      </div>
+    </div>
+    <div class="p-body" id="pBody"></div>
+  </div>
+  <div class="p-actions">
+    <button class="choose" id="chooseBtn">Choose this</button>
+    <button id="skipBtn">I can't find it</button>
+  </div>
+</main>
+
+<main id="results" class="wrap hidden">
+  <header><h1>Results – MOME Hub tree test</h1></header>
+  <div class="row">
+    <button class="primary" id="newTesterBtn">New tester</button>
+    <button id="copyBtn">Copy results</button>
+    <button id="removeDemoBtn">Remove demo results</button>
+    <button id="backSetupBtn">Back to setup</button>
+  </div>
+  <p class="note" id="resNote" aria-live="polite"></p>
+  <p class="note" id="copyNote" aria-live="polite">Results last until the page is reloaded, so copy them before that.</p>
+  <div id="resBody" style="display:flex;flex-direction:column;gap:28px"></div>
+</main>
+
+<script>
+{
+'use strict';
+/* =====================================================================
+   PASTE YOUR GOOGLE SHEET LINK HERE (the Apps Script "Web app" URL),
+   between the quotes. Example:
+   const SHEET_URL = 'https://script.google.com/macros/s/AKfy.../exec';
+   ===================================================================== */
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbwdkK7Ru0O5Auic7fMQZPUM2xNDyGIgb0SM1dXEBz1CMK9o59SbsZBV3vHYKXmqPzqQ4w/exec';
+const HUB_TREE = [
+'Welcome pass',
+'  Neptun code & login',
+'  Your first 3 steps',
+'    Neptun login',
+'      Deadline',
+'      How-to guide & video',
+'      Open Neptun',
+'    Activate semester',
+'      Deadline',
+'      How-to guide & video',
+'      Open Neptun',
+'    Enrolment',
+'      Deadline',
+'      Documents to bring',
+'      How-to guide & video',
+'  Progress path',
+'  All steps in To do',
+'To do',
+'  Onboarding checklist',
+'    Neptun login',
+'      Deadline',
+'      How-to guide & video',
+'      Open Neptun',
+'    Activate semester',
+'      Deadline',
+'      How-to guide & video',
+'      Open Neptun',
+'    Enrolment',
+'      Deadline',
+'      Documents to bring',
+'      How-to guide & video',
+'    Course registration',
+'      Deadline',
+'      How-to guide & video',
+'      Open Neptun',
+'  Forms & documents',
+'    Enrolment documents',
+'    Student status certificate',
+'    Fill in & submit online',
+'  Payments',
+'    Tuition fees',
+'    Payment deadlines',
+'  Progress path',
+'Agenda',
+'  My calendar',
+'    Week',
+'    Month',
+'    List',
+'    Layers on & off',
+'      Classes',
+'      Deadlines',
+'      Exams',
+'      Saved events',
+'      Personal plans',
+'    Reminders',
+'    Filters',
+'  Events',
+'    All events',
+'    Talks & lectures',
+'    Exhibitions',
+'    Saved events',
+'    Registered events',
+'    Filters',
+'Courses',
+'  My timetable',
+'    This week\'s classes',
+'    Open in Agenda',
+'  My courses & projects',
+'    Project briefs',
+'    Deadlines & presentations',
+'  Course Week',
+'    Course list',
+'    Registration dates',
+'  Curriculum',
+'    Course descriptions',
+'    Recommended courses',
+'  Course basket',
+'    Saved courses',
+'    Build my timetable',
+'  Registration status',
+'    Waiting list',
+'  Grades & progress',
+'    Grades',
+'    Credits & progress',
+'Campus',
+'  Campus map & rooms',
+'  Getting there',
+'  Canteen',
+'  Workshops',
+'    Opening hours',
+'    Safety training',
+'    Booking',
+'  Sport',
+'Opportunities',
+'  For you',
+'  Open calls & competitions',
+'    Who it\'s for',
+'    Deadline',
+'    How to apply',
+'  Scholarships & grants',
+'    Who it\'s for',
+'    Deadline',
+'    How to apply',
+'  Erasmus & mobility',
+'    Who it\'s for',
+'    Deadline',
+'    How to apply',
+'  Internships & jobs',
+'    Who it\'s for',
+'    Deadline',
+'    How to apply',
+'  Projects & research',
+'    Who it\'s for',
+'    Deadline',
+'    How to apply',
+'  My applications',
+'    Saved',
+'    Applied – status',
+'Help',
+'  Step-by-step guides',
+'  FAQ',
+'  Glossary (HU–EN)',
+'  Who\'s who',
+'    Student office',
+'    Programme leaders',
+'  Buddy',
+'  Wellbeing & counselling',
+'Header',
+'  Help',
+'    Step-by-step guides',
+'    FAQ',
+'    Glossary (HU–EN)',
+'    Who\'s who',
+'      Student office',
+'      Programme leaders',
+'    Buddy',
+'    Wellbeing & counselling',
+'  Notifications',
+'    Deadlines & reminders',
+'    Status updates',
+'    Announcements',
+'  Profile',
+'    Settings',
+'      Language (HU / EN)',
+'      Notification settings'
+].join('\n');
+
+const EXAMPLE_TASKS = [
+  { id: 't1', scenario: 'You have just been accepted. You need your username and password for the university\'s study system.', target: 'Neptun login' },
+  { id: 't2', scenario: 'You are going to a talk next week and want to see it next to your classes, so you can plan your week.', target: 'Week' },
+  { id: 't3', scenario: 'You are not sure which classes to pick in your first term.', target: 'Recommended courses' },
+  { id: 't4', scenario: 'You would like to spend one semester studying at a university abroad.', target: 'Erasmus & mobility' },
+  { id: 't5', scenario: 'An email from the university uses a Hungarian admin word that you don\'t understand.', target: 'Glossary (HU–EN)' },
+  { id: 't6', scenario: 'You heard that something changed with your class sign-up. Where do you check what happened?', target: 'Status updates' }
+];
+const clone = (o) => JSON.parse(JSON.stringify(o));
+let setup = { tree: HUB_TREE, tasks: clone(EXAMPLE_TASKS), nextId: 7 };
+
+function parseTree(text) {
+  const lines = text.replace(/\t/g, '  ').split('\n');
+  const roots = [], errors = [], stack = [], labels = new Map();
+  lines.forEach((raw, idx) => {
+    if (!raw.trim()) return;
+    const spaces = raw.match(/^ */)[0].length;
+    const label = raw.trim();
+    if (spaces % 2) errors.push('Line ' + (idx + 1) + ': use two spaces per level.');
+    let level = Math.floor(spaces / 2);
+    if (level > stack.length) { errors.push('Line ' + (idx + 1) + ': indented too far.'); level = stack.length; }
+    stack.length = level;
+    const parent = level ? stack[level - 1] : null;
+    const node = { label, children: [], parent, path: parent ? parent.path + ' › ' + label : label };
+    (parent ? parent.children : roots).push(node);
+    stack.push(node);
+    if (!(level === 0 && label === 'Header')) { if (!labels.has(label)) labels.set(label, []); labels.get(label).push(node); }
+  });
+  const header = roots.find(r => r.label === 'Header') || null;
+  const cards = roots.filter(r => r !== header);
+  if (!cards.length) errors.push('The tree needs at least one Home card.');
+  return { roots, cards, header, buttons: header ? header.children : [], errors, labels };
+}
+let testers = [];
+
+/* navigation: stack empty = Home */
+function newNav(tree) { return { tree, stack: [], backs: 0, steps: [], first: null }; }
+const cur = (nav) => nav.stack.length ? nav.stack[nav.stack.length - 1] : null;
+const isHeaderBranch = (nav) => nav.stack.length && nav.tree.header && nav.stack[0].parent === nav.tree.header;
+function shownLabel(node) { return node.parent && node.parent.label === 'Header' && !node.parent.parent ? 'Header: ' + node.label : node.label; }
+function navCard(nav, label) {
+  if (nav.stack.length) return;
+  const c = nav.tree.cards.find(x => x.label === label);
+  nav.stack = [c];
+  if (nav.first === null) nav.first = label;
+  nav.steps.push({ type: 'card', label, path: c.path });
+}
+function navHeader(nav, label) {
+  const b = nav.tree.buttons.find(x => x.label === label);
+  if (nav.stack.length === 1 && nav.stack[0] === b) return;
+  if (nav.stack.length) nav.backs++;
+  nav.stack = [b];
+  if (nav.first === null) nav.first = 'Header: ' + label;
+  nav.steps.push({ type: 'header', label: 'Header: ' + label, path: b.path });
+}
+function navItem(nav, label) {
+  const c = cur(nav); const ch = c && c.children.find(x => x.label === label);
+  if (!ch) throw new Error('No item ' + label);
+  nav.stack.push(ch);
+  nav.steps.push({ type: 'item', label, path: ch.path });
+}
+function navBack(nav) {
+  if (!nav.stack.length) return;
+  nav.stack.pop(); nav.backs++;
+  nav.steps.push({ type: 'back', label: 'Back', path: cur(nav) ? cur(nav).path : '' });
+}
+function navHome(nav) {
+  if (!nav.stack.length) return;
+  nav.stack = []; nav.backs++;
+  nav.steps.push({ type: 'home', label: 'Home', path: '' });
+}
+function finishTask(nav, task, how) {
+  const c = cur(nav);
+  let outcome = 'gave';
+  if (how === 'choose' && c) outcome = c.label === task.target ? 'found' : 'wrong';
+  return { taskId: task.id, scenario: task.scenario, target: task.target, steps: nav.steps.slice(), backs: nav.backs, first: nav.first, chosen: how === 'choose' && c ? c.path : null, outcome };
+}
+
+/* demo testers */
+function demo(name, plan) {
+  const tree = parseTree(HUB_TREE);
+  const tasks = EXAMPLE_TASKS.map((t, i) => {
+    const nav = newNav(tree);
+    plan[i].steps.forEach(s => s === 'back' ? navBack(nav) : s === 'home' ? navHome(nav) : s.startsWith('card:') ? navCard(nav, s.slice(5)) : s.startsWith('hdr:') ? navHeader(nav, s.slice(4)) : navItem(nav, s));
+    return finishTask(nav, t, plan[i].end);
+  });
+  return { name, demo: true, tree, tasks };
+}
+let demoList = [], demoRemoved = false, remoteList = null, localList = [];
+function loadDemo() {
+  demoList = [
+    demo('Demo tester 1 (example data)', [
+      { steps: ['card:To do', 'Onboarding checklist', 'Neptun login'], end: 'choose' },
+      { steps: ['card:Agenda', 'Events', 'back', 'My calendar', 'Week'], end: 'choose' },
+      { steps: ['card:Courses', 'Curriculum', 'Course descriptions'], end: 'skip' },
+      { steps: ['card:Agenda', 'Events', 'Talks & lectures'], end: 'choose' },
+      { steps: ['hdr:Help', 'FAQ'], end: 'choose' },
+      { steps: ['card:Courses', 'Registration status', 'Waiting list'], end: 'choose' }
+    ]),
+    demo('Demo tester 2 (example data)', [
+      { steps: ['card:Welcome pass', 'back', 'card:To do', 'Onboarding checklist', 'Neptun login'], end: 'choose' },
+      { steps: ['card:Agenda', 'Events', 'Saved events'], end: 'choose' },
+      { steps: ['card:Courses', 'Curriculum', 'Recommended courses'], end: 'choose' },
+      { steps: ['card:Opportunities', 'Erasmus & mobility'], end: 'choose' },
+      { steps: ['card:Campus', 'back', 'card:Help', 'Glossary (HU–EN)'], end: 'choose' },
+      { steps: ['hdr:Notifications', 'Status updates'], end: 'choose' }
+    ])
+  ];
+}
+loadDemo();
+function rebuildTesters() {
+  const real = (remoteList || []).concat(localList);
+  real.forEach((t, i) => { t.name = 'Tester ' + (i + 1) + (t.where ? ' · ' + t.where : ''); });
+  testers = (demoRemoved ? [] : demoList).concat(real);
+}
+rebuildTesters();
+
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    if (k === 'class') e.className = attrs[k];
+    else if (k === 'text') e.textContent = attrs[k];
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]);
+    else e.setAttribute(k, attrs[k]);
+  }
+  kids.flat().forEach(k => { if (k !== null && k !== undefined) e.append(k.nodeType ? k : document.createTextNode(k)); });
+  return e;
+}
+function show(id) { ['intro', 'thanks', 'setup', 'test', 'results'].forEach(s => $(s).classList.toggle('hidden', s !== id)); window.scrollTo(0, 0); }
+const outcomeWord = { found: 'Found', wrong: 'Wrong place', gave: 'Gave up' };
+
+/* setup */
+function renderLabels() { const t = parseTree(setup.tree); const dl = $('labels'); dl.textContent = ''; [...t.labels.keys()].forEach(l => dl.append(el('option', { value: l }))); }
+function renderTasks() {
+  const box = $('tasks'); box.textContent = '';
+  setup.tasks.forEach((task, i) => {
+    const sid = 'scen-' + task.id, tid = 'targ-' + task.id;
+    box.append(el('fieldset', { class: 'task' },
+      el('legend', { text: 'Task ' + (i + 1) }),
+      el('div', { class: 'field' }, el('label', { for: sid, text: 'Scenario' }), el('textarea', { id: sid, class: 'scen', oninput: (e) => { task.scenario = e.target.value; } })),
+      el('div', { class: 'field' }, el('label', { for: tid, text: 'Correct destination' }), el('input', { id: tid, type: 'text', list: 'labels', autocomplete: 'off', oninput: (e) => { task.target = e.target.value; } })),
+      el('div', { class: 'err', id: 'err-' + task.id, role: 'alert' }),
+      setup.tasks.length > 1 ? el('div', { class: 'row' }, el('button', { type: 'button', text: 'Remove Task ' + (i + 1), onclick: () => { setup.tasks = setup.tasks.filter(t => t.id !== task.id); renderTasks(); } })) : null
+    ));
+    $(sid).value = task.scenario; $(tid).value = task.target;
+  });
+}
+function renderSetup() { $('tree').value = setup.tree; renderLabels(); renderTasks(); }
+$('tree').addEventListener('input', (e) => { setup.tree = e.target.value; renderLabels(); $('treeErr').textContent = ''; });
+$('addTask').addEventListener('click', () => { setup.tasks.push({ id: 't' + setup.nextId++, scenario: '', target: '' }); renderTasks(); $('scen-' + setup.tasks[setup.tasks.length - 1].id).focus(); });
+$('toResultsBtn').addEventListener('click', () => { renderResults(); show('results'); });
+function validate() {
+  const t = parseTree(setup.tree); const errs = {}; let ok = !t.errors.length;
+  $('treeErr').textContent = t.errors.join(' ');
+  setup.tasks.forEach(task => {
+    const m = [];
+    if (!task.scenario.trim()) m.push('Write a scenario.');
+    if (!task.target.trim()) m.push('Choose a correct destination.');
+    else if (!t.labels.has(task.target.trim())) m.push('"' + task.target.trim() + '" is not in the tree.');
+    if (m.length) { errs[task.id] = m.join(' '); ok = false; }
+  });
+  setup.tasks.forEach(task => { const e = $('err-' + task.id); if (e) e.textContent = errs[task.id] || ''; });
+  $('startErr').textContent = ok ? '' : 'Fix the marked problems before starting.';
+  return ok;
+}
+
+/* test */
+let run = null, lastRun = null;
+function newTester(tree, tasks, treeText) {
+  const real = testers.filter(t => !t.demo).length;
+  const name = mode === 'tester' ? '' : 'Tester ' + (real + 1);
+  run = { tree, tasks, treeText, i: 0, nav: newNav(tree), tester: { name, demo: false, tree, tasks: [] } };
+  show('test'); renderPhone();
+}
+$('startBtn').addEventListener('click', () => {
+  if (!validate()) { const f = document.querySelector('.err:not(:empty)'); if (f) f.scrollIntoView({ block: 'center' }); return; }
+  newTester(parseTree(setup.tree), setup.tasks.map(t => ({ id: t.id, scenario: t.scenario.trim(), target: t.target.trim() })), setup.tree);
+});
+function renderPhone() {
+  const nav = run.nav, task = run.tasks[run.i], c = cur(nav);
+  $('taskNum').textContent = 'Task ' + (run.i + 1) + ' of ' + run.tasks.length + (run.tester.name ? ' · ' + run.tester.name : '');
+  $('taskText').textContent = task.scenario;
+  const hb = $('pHeader'); hb.textContent = '';
+  const active = isHeaderBranch(nav) ? nav.stack[0].label : null;
+  hb.append(el('button', { title: 'Home', 'aria-current': String(!c), onclick: () => { navHome(nav); renderPhone(); } }, 'Home'));
+  nav.tree.buttons.filter(b => b.label !== 'Help').concat(nav.tree.buttons.filter(b => b.label === 'Help')).forEach(b => hb.append(el('button', { title: b.label, 'aria-current': String(active === b.label), onclick: () => { navHeader(nav, b.label); renderPhone(); } }, b.label)));
+  $('pBack').classList.toggle('hidden', !c);
+  const body = $('pBody'); body.textContent = '';
+  if (!c) {
+    $('pTitle').textContent = 'MOME Hub';
+    const g = el('div', { class: 'p-cards' });
+    nav.tree.cards.forEach(k => {
+      const go = () => { navCard(nav, k.label); renderPhone(); };
+      if (k.label === 'Welcome pass') g.append(el('button', { class: 'temp', onclick: go, 'aria-label': 'Welcome pass, only in your first weeks' }, el('span', { class: 'tag', text: 'Temporary' }), el('span', { text: k.label }), el('span', { class: 'sub', text: 'Only in your first weeks' })));
+      else g.append(el('button', { onclick: go }, k.label));
+    });
+    body.append(g);
+  } else {
+    $('pTitle').textContent = c.label;
+    if (c.children.length) {
+      const ul = el('ul', { class: 'p-list' });
+      c.children.forEach(n => ul.append(el('li', null, el('button', { onclick: () => { navItem(nav, n.label); renderPhone(); } }, el('span', { text: n.label }), el('span', { class: 'chev', 'aria-hidden': 'true', text: n.children.length ? '›' : '' })))));
+      body.append(ul);
+    } else body.append(el('p', { class: 'p-empty', text: 'Nothing further here.' }));
+  }
+  $('chooseBtn').disabled = !c;
+}
+$('pBack').addEventListener('click', () => { navBack(run.nav); renderPhone(); });
+function endTask(how) {
+  run.tester.tasks.push(finishTask(run.nav, run.tasks[run.i], how));
+  run.i++;
+  if (run.i >= run.tasks.length) {
+    const t = run.tester;
+    lastRun = { tree: run.tree, tasks: run.tasks, treeText: run.treeText };
+    if (mode === 'tester') {
+      show('thanks');
+      $('thanksMsg').textContent = 'Sending your answers…';
+      sendToSheet(t, 'remote').then(ok => {
+        if (ok) $('thanksMsg').textContent = 'Your answers are sent. You can close this page.';
+        else {
+          $('thanksMsg').textContent = 'Your answers could not be sent automatically. Please copy them and send them to the person who asked you to take the test.';
+          $('thanksText').value = runText(t);
+          $('thanksFallback').classList.remove('hidden');
+        }
+      });
+    } else {
+      t.where = 'in person'; localList.push(t); rebuildTesters(); renderResults(); show('results');
+      sendToSheet(t, 'in person').then(ok => setResNote(ok ? 'Sent to your Google Sheet. This page shows only the tests run on this device; all results are in the Sheet.' : 'Not sent to the Google Sheet (check SHEET_URL). Use Copy results before you reload.'));
+    }
+  }
+  else { run.nav = newNav(run.tree); renderPhone(); $('taskNum').focus(); }
+}
+$('chooseBtn').addEventListener('click', () => endTask('choose'));
+$('skipBtn').addEventListener('click', () => endTask('skip'));
+
+/* results */
+const rightPaths = (tree, target) => (tree.labels.get(target) || []).map(n => n.path).sort((a, b) => a.split(' › ').length - b.split(' › ').length);
+const onRight = (path, rights) => rights.some(r => r === path || r.startsWith(path + ' › '));
+function taskList(ts) { const order = [], map = {}; ts.forEach(t => t.tasks.forEach(r => { if (!map[r.taskId]) { map[r.taskId] = r; order.push(r.taskId); } })); return order.map(id => map[id]); }
+function displayPath(p) { const parts = p.split(' › '); if (parts[0] === 'Header' && parts.length > 1) { parts.splice(0, 2, 'Header: ' + parts[1]); } return parts; }
+function renderResults() {
+  $('newTesterBtn').disabled = !lastRun;
+  $('removeDemoBtn').disabled = !testers.some(t => t.demo);
+  const body = $('resBody'); body.textContent = '';
+  if (!testers.length) { body.append(el('p', { class: 'muted', text: 'No testers yet.' })); return; }
+  const refTree = lastRun ? lastRun.tree : parseTree(setup.tree);
+  taskList(testers).forEach((tk, i) => {
+    const rs = testers.map(t => ({ t, r: t.tasks.find(x => x.taskId === tk.taskId) })).filter(x => x.r);
+    const cnt = { found: 0, wrong: 0, gave: 0 }; rs.forEach(x => cnt[x.r.outcome]++);
+    const demoN = rs.filter(x => x.t.demo).length;
+    const bar = el('div', { class: 'bar', role: 'img', 'aria-label': 'Found ' + cnt.found + ', wrong place ' + cnt.wrong + ', gave up ' + cnt.gave });
+    ['found', 'wrong', 'gave'].forEach(k => { if (cnt[k]) bar.append(el('div', { class: 'seg ' + k, style: 'flex:' + cnt[k], text: outcomeWord[k] + ' ' + cnt[k] })); });
+    const panel = el('section', { class: 'panel' },
+      el('h2', { text: 'Task ' + (i + 1) }), el('p', { text: tk.scenario }),
+      el('p', null, el('strong', { text: 'Correct destination: ' }), tk.target), bar,
+      el('p', { class: 'note', text: rs.length + ' tester' + (rs.length === 1 ? '' : 's') + ' · ' + (demoN ? demoN + ' of them demo tester' + (demoN === 1 ? '' : 's') : 'no demo testers') }));
+    rs.forEach(({ t, r }) => {
+      const rights = rightPaths(t.tree, r.target);
+      const chips = el('div', { class: 'chips' }); let marked = false;
+      chips.append(el('span', { class: 'chip', text: 'Home' }));
+      r.steps.forEach(s => {
+        chips.append(el('span', { class: 'arrow', 'aria-hidden': 'true', text: '→' }));
+        const isLeft = !marked && (s.type === 'card' || s.type === 'header' || s.type === 'item') && !onRight(s.path, rights);
+        if (isLeft) marked = true;
+        chips.append(el('span', { class: 'chip' + (s.type === 'back' || s.type === 'home' ? ' back' : '') + (isLeft ? ' left' : ''), title: isLeft ? 'First step off the right path' : '', text: s.label }));
+        if (isLeft) chips.append(el('span', { class: 'note', text: '(left the right path here)' }));
+      });
+      chips.append(el('span', { class: 'arrow', 'aria-hidden': 'true', text: '→' }));
+      chips.append(el('span', { class: 'chip o-' + r.outcome, text: outcomeWord[r.outcome] }));
+      panel.append(el('div', { class: 'tester' }, el('strong', { text: t.name + ' · ' + r.backs + ' back-step' + (r.backs === 1 ? '' : 's') }), chips));
+    });
+    const rights = rightPaths(refTree, tk.target);
+    if (rights.length) {
+      const rc = el('div', { class: 'chips' }, el('span', { class: 'note', text: 'Right path:' }), el('span', { class: 'chip right', text: 'Home' }));
+      displayPath(rights[0]).forEach(p => { rc.append(el('span', { class: 'arrow', 'aria-hidden': 'true', text: '→' }), el('span', { class: 'chip right', text: p })); });
+      if (rights.length > 1) rc.append(el('span', { class: 'note', text: '(also found at: ' + rights.slice(1).map(x => displayPath(x).join(' › ')).join('; ') + ')' }));
+      panel.append(rc);
+    }
+    const fcCount = {};
+    refTree.cards.forEach(k => fcCount[k.label] = 0);
+    refTree.buttons.forEach(b => fcCount['Header: ' + b.label] = 0);
+    rs.forEach(x => { if (x.r.first) fcCount[x.r.first] = (fcCount[x.r.first] || 0) + 1; });
+    const max = Math.max(1, ...Object.values(fcCount));
+    const fc = el('div', { class: 'fc' }, el('h3', { text: 'First click – Home cards and header buttons' }));
+    Object.keys(fcCount).forEach(l => fc.append(el('div', { class: 'fc-row' }, el('span', { class: 'l', title: l, text: l }), el('span', { class: 'b', style: 'width:' + Math.max(2, fcCount[l] / max * 220) + 'px', 'aria-hidden': 'true' }), el('span', { text: String(fcCount[l]) }))));
+    panel.append(fc);
+    body.append(panel);
+  });
+  const tb = el('tbody');
+  testers.forEach(t => {
+    const cells = [el('td', { text: t.name }), el('td', { text: t.tasks.filter(r => r.outcome === 'found').length + ' of ' + t.tasks.length }), el('td', { text: String(t.tasks.reduce((a, r) => a + r.backs, 0)) })];
+    if (isOwnerView && t.docId) {
+      const b = el('button', { type: 'button', text: 'Delete' });
+      b.addEventListener('click', () => { if (b.dataset.armed) { b.disabled = true; deleteRun(t.docId, t.runId); } else { b.dataset.armed = '1'; b.textContent = 'Confirm delete'; } });
+      cells.push(el('td', null, b));
+    } else cells.push(el('td'));
+    tb.append(el('tr', null, cells));
+  });
+  body.append(el('section', { class: 'panel' }, el('h2', { text: 'Per tester' }), el('table', null, el('thead', null, el('tr', null, el('th', { text: 'Tester' }), el('th', { text: 'Found' }), el('th', { text: 'Back-steps' }), el('th', { text: '' }))), tb)));
+}
+$('newTesterBtn').addEventListener('click', () => { if (lastRun) newTester(lastRun.tree, lastRun.tasks); });
+$('removeDemoBtn').addEventListener('click', () => { demoRemoved = true; rebuildTesters(); renderResults(); });
+$('backSetupBtn').addEventListener('click', () => { renderSetup(); show('setup'); });
+function runText(t) {
+  const lines = ['MOME Hub navigation test – my answers', ''];
+  t.tasks.forEach((r, i) => lines.push('Task ' + (i + 1) + ': Home > ' + (r.steps.map(s => s.label).join(' > ') || '(no taps)') + ' = ' + outcomeWord[r.outcome] + ', first click ' + (r.first || '-') + ', back-steps ' + r.backs));
+  return lines.join('\n');
+}
+function resultsText() {
+  const lines = ['MOME Hub IA – tree test results', ''];
+  taskList(testers).forEach((tk, i) => {
+    lines.push('Task ' + (i + 1) + ': ' + tk.scenario, 'Correct destination: ' + tk.target);
+    testers.forEach(t => { const r = t.tasks.find(x => x.taskId === tk.taskId); if (r) lines.push('  ' + t.name + ': Home > ' + (r.steps.map(s => s.label).join(' > ') || '(no taps)') + ' = ' + outcomeWord[r.outcome] + ', first click ' + (r.first || '-') + ', back-steps ' + r.backs); });
+    lines.push('');
+  });
+  return lines.join('\n');
+}
+$('thanksCopy').addEventListener('click', async () => {
+  const ta = $('thanksText'); ta.select();
+  let ok = false;
+  try { await navigator.clipboard.writeText(ta.value); ok = true; } catch (e) { try { ok = document.execCommand('copy'); } catch (e2) {} }
+  $('thanksCopy').textContent = ok ? 'Copied' : 'Select the text above and copy it';
+});
+$('copyBtn').addEventListener('click', async () => {
+  const txt = resultsText(); let ok = false;
+  try { await navigator.clipboard.writeText(txt); ok = true; } catch (e) {
+    const ta = el('textarea', { style: 'position:fixed;left:-9999px' }); ta.value = txt; document.body.append(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove();
+  }
+  $('copyNote').textContent = ok ? 'Results copied as plain text.' : 'Copying was blocked by the browser – select and copy the results by hand.';
+});
+
+/* sending results to a Google Sheet */
+let mode = new URLSearchParams(location.search).has('admin') ? 'researcher' : 'tester';
+const isOwnerView = false;
+function setResNote(t) { $('resNote').textContent = t; }
+function sendToSheet(t, where) {
+  if (!SHEET_URL) return Promise.resolve(false);
+  const tasks = t.tasks;
+  const found = tasks.filter(r => r.outcome === 'found').length;
+  const backs = tasks.reduce((a, r) => a + r.backs, 0);
+  const header = ['Time', 'Run ID', 'Where', 'Device', 'Found (of ' + tasks.length + ')', 'Back-steps'];
+  const row = [new Date().toISOString(), Date.now().toString(36) + Math.random().toString(36).slice(2, 6), where, /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'phone' : 'computer', found, backs];
+  tasks.forEach((r, i) => {
+    const n = 'T' + (i + 1) + ' (' + r.target + ')';
+    header.push(n + ' result', n + ' path', n + ' first click', n + ' back-steps');
+    row.push(outcomeWord[r.outcome], 'Home > ' + (r.steps.map(s => s.label).join(' > ') || '(no taps)'), r.first || '', r.backs);
+  });
+  header.push('Raw data');
+  row.push(JSON.stringify(tasks.map(r => ({ task: r.taskId, target: r.target, outcome: r.outcome, first: r.first, backs: r.backs, steps: r.steps.map(s => s.label) }))));
+  return fetch(SHEET_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ header, row }) })
+    .then(() => true, () => false);
+}
+$('introStart').addEventListener('click', () => {
+  newTester(parseTree(HUB_TREE), clone(EXAMPLE_TASKS), HUB_TREE);
+});
+
+renderSetup();
+if (mode === 'researcher') {
+  $('shareNote').textContent = SHEET_URL ? 'Admin view. Send testers the link WITHOUT ?admin – they only see a short intro and the tasks. Every result goes to your Google Sheet.' : 'Admin view. SHEET_URL is not set yet, so results are not sent anywhere – see the setup guide.';
+  show('setup');
+} else {
+  show('intro');
+}
+}
+</script>
+</body>
+</html>
