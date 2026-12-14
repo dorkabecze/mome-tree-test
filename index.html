@@ -173,6 +173,7 @@
   .strip .n { color: #000; font-weight: 700; }
   .strip .s { font-weight: 600; }
   @media (max-width: 560px) { .strip { border: none; border-bottom: 3px solid #000; background: #f1f1f1; } }
+  .intro ol.how { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; }
 </style>
 </head>
 <body>
@@ -180,10 +181,18 @@
 <main id="intro" class="test" aria-label="Start">
   <div class="intro">
     <h1>Find your way in the MOME Hub</h1>
-    <p>The MOME Hub is a concept app for MOME students that puts university information in one place. This test checks whether its menu is easy to find your way in.</p>
-    <p>6 short tasks = about 5 minutes. For each task, tap through the menu to where you would look, then choose the screen where you think the answer is. If you can't find it, just skip. There are no wrong answers: we are testing the app, not you.</p>
-    <p class="small">Your answers are anonymous.</p>
-    <button id="introStart">Start</button>
+    <p>The MOME Hub is a concept app for MOME students that puts university information in one place. This test checks only its <strong>menu</strong>: are things where you would look for them?</p>
+    <p><strong>How it works</strong></p>
+    <ol class="how">
+      <li>You get a task, for example “You need your timetable.”</li>
+      <li>Tap through the menu to where you would look. You can go back any time.</li>
+      <li>When you are on the screen where you think the answer is, tap <strong>Choose this</strong>.</li>
+      <li>If you can't find it, tap <strong>I can't find it</strong> and go on.</li>
+    </ol>
+    <p>The screens show <strong>menu names only</strong>, no real content, so nothing opens when you get there. That's normal: just choose the screen.</p>
+    <p><strong>6 short tasks · about 5 minutes.</strong> There are no wrong answers: we are testing the menu, not you.</p>
+    <p class="small">Your answers are anonymous. We only save them with the time and whether you used a phone or a computer.</p>
+    <button id="introStart">Start the test</button>
   </div>
 </main>
 
@@ -474,8 +483,15 @@ function navHome(nav) {
 function finishTask(nav, task, how) {
   const c = cur(nav);
   let outcome = 'gave';
-  if (how === 'choose' && c) outcome = c.label === task.target ? 'found' : 'wrong';
-  return { taskId: task.id, scenario: task.scenario, target: task.target, steps: nav.steps.slice(), backs: nav.backs, first: nav.first, chosen: how === 'choose' && c ? c.path : null, outcome };
+  // The target itself, or any screen below it (one or more levels deeper), counts as found.
+  let deeper = false;
+  if (how === 'choose' && c) {
+    outcome = 'wrong';
+    for (let n = c; n; n = n.parent) {
+      if (n.label === task.target) { outcome = 'found'; deeper = n !== c; break; }
+    }
+  }
+  return { taskId: task.id, scenario: task.scenario, target: task.target, steps: nav.steps.slice(), backs: nav.backs, first: nav.first, chosen: how === 'choose' && c ? c.path : null, outcome, deeper };
 }
 
 /* demo testers */
